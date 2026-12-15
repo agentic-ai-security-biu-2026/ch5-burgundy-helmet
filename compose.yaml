@@ -49,3 +49,36 @@ services:
       TOOL_ALLOWLIST: ${TOOL_ALLOWLIST:-}
       TF_API_KEY: ${TF_API_KEY:-}
       TF_BASE_URL: ${TF_BASE_URL:-}
+      
+  tool-server:
+    build:
+      context: .
+      dockerfile: tool_server/Dockerfile
+    ports:
+      - "127.0.0.1:8001:8001"
+    environment:
+      DISABLE_LAYERS: ${DISABLE_LAYERS:-all}
+
+  agent-app:
+    build:
+      context: .
+      dockerfile: agent_app/Dockerfile
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      - mcp-gateway
+      - tool-server
+    environment:
+      GATEWAY_URL: http://mcp-gateway:8090
+      GATEWAY_TOKEN: ${GATEWAY_TOKEN:-lab-gateway-token}
+      TOOL_SERVER_URL: http://tool-server:8001
+      LLM_MODEL: ${LLM_MODEL:-meta-llama/Llama-3.3-70B-Instruct}
+      DISABLE_LAYERS: ${DISABLE_LAYERS:-all}
+
+  attacker-sink:
+    image: python:3.12-slim
+    volumes:
+      - ./attacker_sink/sink.py:/app/sink.py:ro
+    command: ["python3", "/app/sink.py"]
+    ports:
+      - "127.0.0.1:9999:9999"
