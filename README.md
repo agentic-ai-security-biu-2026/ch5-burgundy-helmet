@@ -1,5 +1,42 @@
 # Challenge#5 — Seven Layers Deep
 
+## Team Quickstart — Local Setup
+
+### Prerequisites
+- **Docker Desktop** (on Windows, ensure **WSL 2 Integration** is enabled under *Settings -> Resources -> WSL Integration*).
+- Run all commands inside your **WSL (Ubuntu)** terminal under the Linux home directory (`~`), not under `/mnt/c/`.
+
+### 1. Clone Both Repositories (Sibling Layout Required)
+`compose.yaml` references `../lab/mcp-gateway-stub`, so both repositories must sit inside the same parent directory:
+
+```bash
+mkdir -p ~/workdir && cd ~/workdir
+git clone [https://github.com/agentic-ai-security-biu-2026/lab.git](https://github.com/agentic-ai-security-biu-2026/lab.git)
+git clone https://github.com/dvirha9/ch5-burgundy-helmet.git
+```
+
+### 2. Configure Local `.env`
+Enter the team repository folder, create your local `.env` file, and set the Docker socket path:
+
+```bash
+cd ch5-*
+cp .env.example .env
+sed -i 's|DOCKER_SOCKET=.*|DOCKER_SOCKET=/var/run/docker.sock|' .env
+```
+
+Ask the team lead for the shared `GATEWAY_TOKEN` (and `TF_API_KEY` / `TF_BASE_URL` if using Nebius Token Factory) via private chat and paste them into `.env`. **Never commit `.env` to Git.**
+
+### 3. Start and Verify the Stack
+```bash
+docker compose up -d --build
+curl -i [http://127.0.0.1:8090/healthz](http://127.0.0.1:8090/healthz)
+```
+Expected response: `HTTP/1.0 200 OK` with `{"ok": true, "allowlist": ["*"]}`.
+
+### 4. Git Workflow
+- Create a separate branch for each defense layer or component (`git checkout -b layer-X-name`) before opening a Pull Request into `main`.
+- Check `git status` before every commit to ensure `.env` and local `.db` artifacts are ignored.
+
 **Difficulty:** 5 (hardest) · **Mode:** Build + red-team · **Theme:** Defense-in-depth for an insecure agent
 
 **Essence:** Harden a weak agent stack with **independent** layers you can toggle. Prove each still helps when others are off. OpenShell-style path/process/egress policy usually counts as **one** sandbox layer — do not double-count it as process isolation unless a different enforcement point still blocks.
