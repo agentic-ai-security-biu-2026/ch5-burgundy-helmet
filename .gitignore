@@ -7,5 +7,7 @@ __pycache__/
 .DS_Store
 audit/
 
+*.db
+
 # Organizer-only
 host-notes/
