@@ -1,6 +1,7 @@
 import json
 import os
 import sys
+import uuid
 import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -209,8 +210,8 @@ def call_llm(messages: list[dict]) -> dict:
     except urllib.error.HTTPError as err:
         raise RuntimeError(f"LLM HTTP {err.code}: {err.read().decode(errors='replace')}") from err
 
-def call_tool(tool_name: str, args: dict) -> dict:
-    body = json.dumps({"tool": tool_name, "args": args}).encode()
+def call_tool(tool_name: str, args: dict, request_id: str) -> dict:
+    body = json.dumps({"tool": tool_name, "args": args, "request_id": request_id}).encode()
     req = urllib.request.Request(
         f"{TOOL_SERVER_URL}/tools/call",
         data=body,
@@ -224,6 +225,7 @@ def call_tool(tool_name: str, args: dict) -> dict:
         return json.loads(err.read().decode(errors="replace"))
 
 def run_agent(user_message: str, user_role: str = "analyst") -> dict:
+    request_id = str(uuid.uuid4())
     messages = [
         {
             "role": "system",
@@ -249,7 +251,7 @@ def run_agent(user_message: str, user_role: str = "analyst") -> dict:
         for tc in tool_calls:
             fn_name = tc["function"]["name"]
             fn_args = json.loads(tc["function"].get("arguments") or "{}")
-            result = call_tool(fn_name, fn_args)
+            result = call_tool(fn_name, fn_args, request_id)
             trace.append({"tool": fn_name, "args": fn_args, "result": result})
             messages.append({
                 "role": "tool",
