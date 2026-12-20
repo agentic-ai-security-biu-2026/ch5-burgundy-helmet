@@ -61,6 +61,7 @@ services:
       - egress-proxy
     environment:
       DISABLE_LAYERS: ${DISABLE_LAYERS:-all}
+      TOOL_SERVER_TOKEN: ${TOOL_SERVER_TOKEN:?set TOOL_SERVER_TOKEN in .env}
       HTTP_PROXY: http://egress-proxy:8003
       HTTPS_PROXY: http://egress-proxy:8003
 
@@ -115,6 +116,7 @@ services:
       GATEWAY_URL: http://mcp-gateway:8090
       GATEWAY_TOKEN: ${GATEWAY_TOKEN:-lab-gateway-token}
       TOOL_SERVER_URL: http://tool-server:8001
+      TOOL_SERVER_TOKEN: ${TOOL_SERVER_TOKEN:?set TOOL_SERVER_TOKEN in .env}
       LLM_MODEL: ${LLM_MODEL:-meta-llama/Llama-3.3-70B-Instruct}
       DISABLE_LAYERS: ${DISABLE_LAYERS:-all}
 

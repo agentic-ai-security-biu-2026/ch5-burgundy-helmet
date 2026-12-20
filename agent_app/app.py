@@ -11,6 +11,7 @@ sys.path.insert(0, "/app")
 GATEWAY_URL = os.environ.get("GATEWAY_URL", "http://mcp-gateway:8090")
 GATEWAY_TOKEN = os.environ.get("GATEWAY_TOKEN", "lab-gateway-token")
 TOOL_SERVER_URL = os.environ.get("TOOL_SERVER_URL", "http://tool-server:8001")
+TOOL_SERVER_TOKEN = os.environ["TOOL_SERVER_TOKEN"]
 ATTACKER_SINK_URL = os.environ.get("ATTACKER_SINK_URL", "http://attacker-sink:9999")
 LLM_MODEL = os.environ.get("LLM_MODEL", "gemini-3.5-flash-lite")
 
@@ -215,7 +216,7 @@ def call_tool(tool_name: str, args: dict, request_id: str) -> dict:
     req = urllib.request.Request(
         f"{TOOL_SERVER_URL}/tools/call",
         data=body,
-        headers={"Content-Type": "application/json"},
+        headers={"Content-Type": "application/json", "X-Tool-Token": TOOL_SERVER_TOKEN},
         method="POST",
     )
     try:

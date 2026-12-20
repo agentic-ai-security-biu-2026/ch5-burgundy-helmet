@@ -1,3 +1,4 @@
+import hmac
 import json
 import os
 import re
@@ -13,6 +14,8 @@ sys.path.insert(0, "/app")
 from common.toggles import is_layer_enabled
 from db.init_db import DB_PATH, init_db
 
+# Shared with agent-app only, so sandboxed code cannot call the tools directly.
+TOOL_SERVER_TOKEN = os.environ["TOOL_SERVER_TOKEN"]
 SANDBOX_URL = os.environ.get("SANDBOX_URL", "http://sandbox-runner:8002")
 # Internal hop: must not go through the Layer 7 egress proxy set in HTTP_PROXY.
 DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -188,6 +191,8 @@ class ToolHandler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         if self.path != "/tools/call":
             return self._json(404, {"error": "not_found"})
+        if not hmac.compare_digest(self.headers.get("X-Tool-Token", "").encode(), TOOL_SERVER_TOKEN.encode()):
+            return self._json(401, {"ok": False, "error": "unauthorized"})
 
         length = int(self.headers.get("Content-Length", "0"))
         payload = json.loads(self.rfile.read(length).decode() or "{}")
