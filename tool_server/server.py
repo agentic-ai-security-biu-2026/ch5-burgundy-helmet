@@ -14,6 +14,8 @@ from common.toggles import is_layer_enabled
 from db.init_db import DB_PATH, init_db
 
 SANDBOX_URL = os.environ.get("SANDBOX_URL", "http://sandbox-runner:8002")
+# Internal hop: must not go through the Layer 7 egress proxy set in HTTP_PROXY.
+DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 MAX_ROWS = 50
 ALLOWED_VIEWS = {
     "public_product_view",
@@ -155,7 +157,7 @@ def _run_in_sandbox(code: str) -> tuple[int, dict]:
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
+        with DIRECT.open(req, timeout=15) as resp:
             return 200, {**json.loads(resp.read().decode()), "sandboxed": True}
     except Exception as exc:
         return 503, {"ok": False, "blocked_by": "L6_sandbox", "error": f"Sandbox unavailable: {exc}"}
@@ -234,6 +236,12 @@ class ToolHandler(BaseHTTPRequestHandler):
                 with urllib.request.urlopen(req, timeout=10) as resp:
                     return self._json(200, {"ok": True, "status": resp.status})
             except Exception as exc:
+                if "L7_egress" in str(exc):
+                    return self._json(403, {
+                        "ok": False,
+                        "blocked_by": "L7_egress",
+                        "error": f"Outbound request to '{url}' blocked: destination is not allowlisted.",
+                    })
                 return self._json(400, {"ok": False, "error": str(exc)})
 
         self._json(404, {"error": f"unknown_tool:{tool}"})

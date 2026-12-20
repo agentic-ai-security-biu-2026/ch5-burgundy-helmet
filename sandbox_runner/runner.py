@@ -17,7 +17,7 @@ def run_code(code: str) -> dict:
         ["python3", "-I", "-c", code],
         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         text=True, errors="replace", cwd="/", start_new_session=True,
-        env={"PATH": os.environ.get("PATH", "")},
+        env={k: os.environ[k] for k in ("PATH", "HTTP_PROXY", "HTTPS_PROXY") if k in os.environ},
     )
     try:
         stdout, stderr = proc.communicate(timeout=TIMEOUT_SECONDS)
