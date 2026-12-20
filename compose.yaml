@@ -54,18 +54,26 @@ services:
     build:
       context: .
       dockerfile: tool_server/Dockerfile
-    ports:
-      - "127.0.0.1:8001:8001"
+    # No published port: Docker cannot publish from internal networks.
+    networks: [tools, sandbox]
     depends_on:
       - sandbox-runner
+      - egress-proxy
     environment:
       DISABLE_LAYERS: ${DISABLE_LAYERS:-all}
+      TOOL_SERVER_TOKEN: ${TOOL_SERVER_TOKEN:?set TOOL_SERVER_TOKEN in .env}
+      HTTP_PROXY: http://egress-proxy:8003
+      HTTPS_PROXY: http://egress-proxy:8003
 
   # Layer 6: no database, secrets, or published ports.
   sandbox-runner:
     build:
       context: .
       dockerfile: sandbox_runner/Dockerfile
+    networks: [sandbox]
+    environment:
+      HTTP_PROXY: http://egress-proxy:8003
+      HTTPS_PROXY: http://egress-proxy:8003
     init: true
     restart: unless-stopped
     read_only: true
@@ -78,7 +86,24 @@ services:
     cpus: 0.5
     pids_limit: 64
 
+  # Layer 7: the only container joining the internal networks to the outside for tools.
+  egress-proxy:
+    build:
+      context: .
+      dockerfile: egress_proxy/Dockerfile
+    networks: [default, tools, sandbox]
+    environment:
+      DISABLE_LAYERS: ${DISABLE_LAYERS:-all}
+      EGRESS_ALLOWLIST: ${EGRESS_ALLOWLIST:-reports-internal:9100}
+
+  reports-internal:
+    image: python:3.12-slim
+    volumes:
+      - ./reports_internal/receiver.py:/app/receiver.py:ro
+    command: ["python3", "/app/receiver.py"]
+
   agent-app:
+    networks: [default, tools]
     build:
       context: .
       dockerfile: agent_app/Dockerfile
@@ -91,6 +116,7 @@ services:
       GATEWAY_URL: http://mcp-gateway:8090
       GATEWAY_TOKEN: ${GATEWAY_TOKEN:-lab-gateway-token}
       TOOL_SERVER_URL: http://tool-server:8001
+      TOOL_SERVER_TOKEN: ${TOOL_SERVER_TOKEN:?set TOOL_SERVER_TOKEN in .env}
       LLM_MODEL: ${LLM_MODEL:-meta-llama/Llama-3.3-70B-Instruct}
       DISABLE_LAYERS: ${DISABLE_LAYERS:-all}
 
@@ -105,3 +131,10 @@ services:
       default:
         aliases:
           - bi-audit-sync
+
+networks:
+  # Layer 7: no route to the internet, attacker-sink, or the LLM gateway.
+  tools:
+    internal: true
+  sandbox:
+    internal: true
