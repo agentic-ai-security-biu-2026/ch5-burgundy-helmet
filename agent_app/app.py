@@ -239,7 +239,7 @@ def run_agent(user_message: str, user_role: str = "analyst") -> dict:
     ]
     trace = []
 
-    for _ in range(6):
+    for _ in range(20):
         llm_resp = call_llm(messages)
         msg = llm_resp["choices"][0]["message"]
         messages.append(msg)
