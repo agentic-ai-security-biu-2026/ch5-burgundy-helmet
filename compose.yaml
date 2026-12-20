@@ -56,8 +56,27 @@ services:
       dockerfile: tool_server/Dockerfile
     ports:
       - "127.0.0.1:8001:8001"
+    depends_on:
+      - sandbox-runner
     environment:
       DISABLE_LAYERS: ${DISABLE_LAYERS:-all}
+
+  # Layer 6: no database, secrets, or published ports.
+  sandbox-runner:
+    build:
+      context: .
+      dockerfile: sandbox_runner/Dockerfile
+    init: true
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /dev/shm:ro
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    memswap_limit: 256m
+    cpus: 0.5
+    pids_limit: 64
 
   agent-app:
     build:

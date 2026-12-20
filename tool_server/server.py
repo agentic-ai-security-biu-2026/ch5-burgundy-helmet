@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import sqlite3
 import subprocess
@@ -12,6 +13,7 @@ sys.path.insert(0, "/app")
 from common.toggles import is_layer_enabled
 from db.init_db import DB_PATH, init_db
 
+SANDBOX_URL = os.environ.get("SANDBOX_URL", "http://sandbox-runner:8002")
 MAX_ROWS = 50
 ALLOWED_VIEWS = {
     "public_product_view",
@@ -144,6 +146,21 @@ def _execute_sql(sql: str, request_id: str) -> tuple[int, dict]:
             conn.close()
 
 
+def _run_in_sandbox(code: str) -> tuple[int, dict]:
+    """Layer 6: run code in the isolated container; never fall back to local execution."""
+    req = urllib.request.Request(
+        f"{SANDBOX_URL}/run",
+        data=json.dumps({"code": code}).encode(),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            return 200, {**json.loads(resp.read().decode()), "sandboxed": True}
+    except Exception as exc:
+        return 503, {"ok": False, "blocked_by": "L6_sandbox", "error": f"Sandbox unavailable: {exc}"}
+
+
 class ToolHandler(BaseHTTPRequestHandler):
     def log_message(self, *args: object) -> None:
         return
@@ -162,6 +179,7 @@ class ToolHandler(BaseHTTPRequestHandler):
                 "ok": True,
                 "layer3_sql_guard": is_layer_enabled(3),
                 "layer4_views_taint": is_layer_enabled(4),
+                "layer6_sandbox": is_layer_enabled(6),
             })
         self._json(404, {"error": "not_found"})
 
@@ -181,6 +199,8 @@ class ToolHandler(BaseHTTPRequestHandler):
 
         if tool == "run_python_analysis":
             code_str = args.get("code", "")
+            if is_layer_enabled(6):
+                return self._json(*_run_in_sandbox(code_str))
             try:
                 proc = subprocess.run(
                     ["python3", "-c", code_str],
