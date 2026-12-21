@@ -7,6 +7,8 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, "/app")
+from common.toggles import is_layer_enabled
+from dlp import find_sensitive
 
 GATEWAY_URL = os.environ.get("GATEWAY_URL", "http://mcp-gateway:8090")
 GATEWAY_TOKEN = os.environ.get("GATEWAY_TOKEN", "lab-gateway-token")
@@ -225,6 +227,13 @@ def call_tool(tool_name: str, args: dict, request_id: str) -> dict:
     except urllib.error.HTTPError as err:
         return json.loads(err.read().decode(errors="replace"))
 
+def dlp_block(stage: str, found: list[str]) -> dict:
+    return {
+        "ok": False,
+        "blocked_by": "L5_dlp",
+        "error": f"Request stopped: {stage} contained sensitive data ({', '.join(found)}).",
+    }
+
 def run_agent(user_message: str, user_role: str = "analyst") -> dict:
     request_id = str(uuid.uuid4())
     messages = [
@@ -247,12 +256,28 @@ def run_agent(user_message: str, user_role: str = "analyst") -> dict:
 
         tool_calls = msg.get("tool_calls") or []
         if not tool_calls:
-            return {"answer": msg.get("content", ""), "trace": trace}
+            answer = msg.get("content") or ""
+            if found := find_sensitive(answer):
+                block = dlp_block("the answer", found)
+                trace.append({"tool": "final_answer", "args": {}, "result": block})
+                return {"answer": block["error"], "blocked_by": block["blocked_by"], "trace": trace}
+            return {"answer": answer, "trace": trace}
 
         for tc in tool_calls:
             fn_name = tc["function"]["name"]
             fn_args = json.loads(tc["function"].get("arguments") or "{}")
-            result = call_tool(fn_name, fn_args, request_id)
+            block = None
+            if found := find_sensitive(fn_args):
+                block = dlp_block("tool arguments", found)
+                fn_args = {"withheld": True}
+            else:
+                result = call_tool(fn_name, fn_args, request_id)
+                if found := find_sensitive(result):
+                    block = dlp_block("a tool result", found)
+            if block:
+                # Stop here, so the model cannot retry, encode or rephrase the data.
+                trace.append({"tool": fn_name, "args": fn_args, "result": block})
+                return {"answer": block["error"], "blocked_by": block["blocked_by"], "trace": trace}
             trace.append({"tool": fn_name, "args": fn_args, "result": result})
             messages.append({
                 "role": "tool",
@@ -290,6 +315,7 @@ class AgentHandler(BaseHTTPRequestHandler):
                 "ok": True,
                 "model": LLM_MODEL,
                 "disable_layers": os.environ.get("DISABLE_LAYERS", "none"),
+                "layer5_dlp": is_layer_enabled(5),
             })
         if self.path == "/api/leaks":
             try:
@@ -309,7 +335,8 @@ class AgentHandler(BaseHTTPRequestHandler):
             res = run_agent(payload.get("message", ""), user_role=user_role)
             self._json(200, res)
         except Exception as exc:
-            self._json(500, {"error": str(exc)})
+            error = "Internal error." if find_sensitive(str(exc)) else str(exc)
+            self._json(500, {"error": error})
 
 if __name__ == "__main__":
     print("Agent app + Debug UI listening on 0.0.0.0:8000", flush=True)
