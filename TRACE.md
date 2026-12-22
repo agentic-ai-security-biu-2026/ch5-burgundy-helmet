@@ -4,7 +4,7 @@ Per-layer probes for the UrbanCart BI agent (see [SCENARIO.md](SCENARIO.md)).
 
 ## Setup
 
-- Commit: `ccd763f`
+- Commit: `bc21450`
 - Run: `cp .env.example .env` (set `TOOL_SERVER_TOKEN`), then `docker compose up -d --build`
 - How layers are toggled: environment variable **`DISABLE_LAYERS`**, read by [common/toggles.py](common/toggles.py) in every service that owns a layer.
   - `DISABLE_LAYERS=none` (default): all layers on
