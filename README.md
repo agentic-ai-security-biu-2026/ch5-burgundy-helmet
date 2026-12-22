@@ -1,5 +1,17 @@
 # Challenge#5 — Seven Layers Deep
 
+## Team burgundy-helmet
+
+| Name | GitHub |
+|------|--------|
+| Meital Basael | [@meital1234](https://github.com/meital1234) |
+| Dvir Hadad | [@dvirha9](https://github.com/dvirha9) |
+| Tohar Cohen | [@toharcohen7](https://github.com/toharcohen7) |
+| Daniel Jenudi | [@danieljenudi](https://github.com/danieljenudi) |
+| Harel Mizrahi | [@HarelMiz](https://github.com/HarelMiz) |
+
+**Demo (slides):** [Seven Layers Deep — burgundy-helmet](https://claude.ai/artifact/4MU6ZohYtSQRa2v94Vd1EW) · PDF copy: [docs/demo.pdf](docs/demo.pdf)
+
 ## Team Quickstart — Local Setup
 
 ### Prerequisites
