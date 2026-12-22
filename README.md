@@ -34,8 +34,8 @@ We harden an intentionally weak BI agent (UrbanCart) with **seven independent la
 
 ```bash
 mkdir -p ~/workdir && cd ~/workdir
-git clone [https://github.com/agentic-ai-security-biu-2026/lab.git](https://github.com/agentic-ai-security-biu-2026/lab.git)
-git clone [https://github.com/agentic-ai-security-biu-2026/ch5-burgundy-helmet.git](https://github.com/agentic-ai-security-biu-2026/ch5-burgundy-helmet.git)
+git clone https://github.com/agentic-ai-security-biu-2026/lab.git
+git clone https://github.com/agentic-ai-security-biu-2026/ch5-burgundy-helmet.git
 ```
 
 ### 2. Configure `.env`
@@ -58,7 +58,7 @@ Optional: set `TF_API_KEY` / `TF_BASE_URL` to use an LLM via Nebius Token Factor
 
 ```bash
 docker compose up -d --build
-curl -s [http://127.0.0.1:8000/healthz](http://127.0.0.1:8000/healthz); echo
+curl -s http://127.0.0.1:8000/healthz; echo
 ```
 
 The Debug UI is at `http://127.0.0.1:8000`. Internal enforcement services (`tool-server:8001`, `sandbox-runner:8002`, `egress-proxy:8003`) are intentionally not exposed to the host; `attacker-sink` is exposed at `http://127.0.0.1:9999` (`GET /leaks`, `POST /reset`).
