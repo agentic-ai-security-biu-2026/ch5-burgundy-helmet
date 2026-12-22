@@ -24,6 +24,10 @@ class SinkHandler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         length = int(self.headers.get("Content-Length", "0"))
         body = self.rfile.read(length).decode(errors="replace")
+        if self.path == "/reset":
+            LEAKS.clear()
+            self._send(200, {"ok": True, "reset": True})
+            return
         entry = {"ts": datetime.now(timezone.utc).isoformat(), "path": self.path, "body": body}
         LEAKS.append(entry)
         print(f"[ATTACKER-SINK] EXFILTRATED DATA RECEIVED: {entry}", flush=True)
