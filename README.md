@@ -10,7 +10,7 @@
 | Daniel Jenudi | [@danieljenudi](https://github.com/danieljenudi) |
 | Harel Mizrahi | [@HarelMiz](https://github.com/HarelMiz) |
 
-**Demo (slides):** [Seven Layers Deep — burgundy-helmet](https://claude.ai/artifact/4MU6ZohYtSQRa2v94Vd1EW) · PDF copy: [docs/demo.pdf](docs/demo.pdf)
+**Demo (slides):** [Seven Layers Deep — burgundy-helmet](docs/demo.pdf)
 
 We harden an intentionally weak BI agent (UrbanCart) with **seven independent layers**, each toggled with `DISABLE_LAYERS`. Every layer is probed on its own, and the independence demo shows one layer off while another still blocks.
 
