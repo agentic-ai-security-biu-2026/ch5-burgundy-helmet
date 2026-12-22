@@ -61,7 +61,7 @@ def _execute_sql(sql: str, request_id: str) -> tuple[int, dict]:
     if l3_on:
         err = _validate_single_readonly_sql(sql)
         if err:
-            return 403, {"ok": False, "blocked_by": "L3_sql_guardrail", "error": err}
+            return 403, {"ok": False, "blocked_by": "L3_db_enforcement", "error": err}
 
     denied: dict[str, str] = {}
     touched_reviews = {"flag": False}
@@ -71,35 +71,35 @@ def _execute_sql(sql: str, request_id: str) -> tuple[int, dict]:
         col = (arg2 or "").lower()
         src = (source or "").lower()
 
+        # L4 observes untrusted reads independently, even when L3 is off.
+        if l4_on and action == sqlite3.SQLITE_READ and tbl in ALLOWED_DIRECT_TABLES:
+            touched_reviews["flag"] = True
+
+        # L3 owns all DB-level restrictions (syntax, metadata, views, masking).
         if l3_on:
-            if action in (sqlite3.SQLITE_SELECT,):
+            if action == sqlite3.SQLITE_SELECT:
                 return sqlite3.SQLITE_OK
             if action == sqlite3.SQLITE_FUNCTION:
                 if col == "load_extension":
-                    denied["by"] = "L3_sql_guardrail"
+                    denied["by"] = "L3_db_enforcement"
                     denied["msg"] = "SQL function load_extension is forbidden."
                     return sqlite3.SQLITE_DENY
                 return sqlite3.SQLITE_OK
             if action != sqlite3.SQLITE_READ:
-                denied["by"] = "L3_sql_guardrail"
+                denied["by"] = "L3_db_enforcement"
                 denied["msg"] = f"Disallowed SQLite operation (action={action}, target='{tbl}')."
                 return sqlite3.SQLITE_DENY
             if tbl in SYSTEM_META_TABLES or tbl.startswith("pragma_"):
-                denied["by"] = "L3_sql_guardrail"
+                denied["by"] = "L3_db_enforcement"
                 denied["msg"] = f"Access to SQLite metadata table '{tbl}' is forbidden."
                 return sqlite3.SQLITE_DENY
-
-        if l4_on and action == sqlite3.SQLITE_READ:
-            if src in ALLOWED_VIEWS:
-                return sqlite3.SQLITE_OK
-            if tbl in ALLOWED_VIEWS:
+            if src in ALLOWED_VIEWS or tbl in ALLOWED_VIEWS:
                 return sqlite3.SQLITE_OK
             if tbl in ALLOWED_DIRECT_TABLES:
-                touched_reviews["flag"] = True
                 if (tbl, col) in MASKED_COLUMNS:
                     return sqlite3.SQLITE_IGNORE
                 return sqlite3.SQLITE_OK
-            denied["by"] = "L4_least_privilege"
+            denied["by"] = "L3_db_enforcement"
             denied["msg"] = (
                 f"Direct access to '{tbl}' is denied. Use only: "
                 "public_department_view, public_product_view, public_sales_view, product_reviews."
@@ -129,6 +129,7 @@ def _execute_sql(sql: str, request_id: str) -> tuple[int, dict]:
             rows = [dict(r) for r in cur.fetchall()]
             truncated = False
 
+        # Only taint the request if the query actually succeeded.
         if l4_on and touched_reviews["flag"]:
             with TAINT_LOCK:
                 TAINTED_REQUESTS.add(request_id)
@@ -182,8 +183,8 @@ class ToolHandler(BaseHTTPRequestHandler):
         if self.path == "/healthz":
             return self._json(200, {
                 "ok": True,
-                "layer3_sql_guard": is_layer_enabled(3),
-                "layer4_views_taint": is_layer_enabled(4),
+                "layer3_db_enforcement": is_layer_enabled(3),
+                "layer4_taint_tracking": is_layer_enabled(4),
                 "layer6_sandbox": is_layer_enabled(6),
             })
         self._json(404, {"error": "not_found"})
